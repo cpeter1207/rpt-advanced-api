@@ -11,7 +11,7 @@ Rules-Requires-Root: no
 
 Package: rpt-advanced-api
 Architecture: amd64 arm64
-Depends: ${misc:Depends}, ${shlibs:Depends}, rpt-advanced (>= 0.1.0~alpha35-1),
+Depends: ${misc:Depends}, ${shlibs:Depends},
  librptadvcontrollerapi1 (>= 0.1.0~alpha2-1)
 Description: independently supervised RPT Advanced loopback API
  Terminate authenticated HTTPS and status WebSockets on the existing
