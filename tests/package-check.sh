@@ -35,6 +35,11 @@ cp "$stage/bin/deb-systemd-invoke" "$stage/bin/systemctl"
 printf '#!/bin/sh\nexit 0\n' > "$stage/bin/systemd-sysusers"
 cp "$stage/bin/systemd-sysusers" "$stage/bin/systemd-tmpfiles"
 chmod +x "$stage/bin/"*
+# Debian may emit an upgrade-specific stop in preinst even with --no-start.
+if [ -f "$stage/DEBIAN/preinst" ] && grep -Eq "(^|[[:space:]])(deb-systemd-invoke|systemctl).*([[:space:]])stop([[:space:]]|$)" "$stage/DEBIAN/preinst"; then
+    echo "API package preinst must not stop the running service on upgrade" >&2
+    exit 1
+fi
 for state in fresh disabled enabled; do
     actions="$stage/$state.actions"
     : > "$actions"
