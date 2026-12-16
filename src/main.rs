@@ -76,9 +76,18 @@ fn supervise(station: PathBuf, uid: u32) -> Result<(), ()> {
     })
 }
 
+fn station_account(value: Option<&OsStr>) -> Result<&'static str, ()> {
+    match value.map(OsStr::as_bytes) {
+        None | Some(b"rpt-advanced") => Ok("rpt-advanced"),
+        Some(b"asterisk") => Ok("asterisk"),
+        Some(_) => Err(()),
+    }
+}
+
 fn main() -> Result<(), &'static str> {
-    local_service_uid("rpt-advanced")
-        .map_err(|_| ())
+    let account = std::env::var_os("RPT_ADVANCED_STATION_ACCOUNT");
+    station_account(account.as_deref())
+        .and_then(|account| local_service_uid(account).map_err(|_| ()))
         .and_then(|uid| supervise(STATION.into(), uid))
         .map_err(|_| "Controller API startup or health check failed")
 }

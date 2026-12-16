@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio_tungstenite::tungstenite::{WebSocket, protocol::Role};
 
-use super::{notify, supervise};
+use super::{notify, station_account, supervise};
 
 #[test]
 fn readiness_is_local_to_the_tls_listener() {
@@ -373,5 +373,29 @@ fn api_restart_preserves_the_station_and_reopens_the_status_feed() {
         }
         assert!(Instant::now() < end);
         std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn station_account_allows_only_the_two_exact_local_identities() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    assert_eq!(station_account(None), Ok("rpt-advanced"));
+    assert_eq!(
+        station_account(Some(OsStr::new("rpt-advanced"))),
+        Ok("rpt-advanced")
+    );
+    assert_eq!(
+        station_account(Some(OsStr::new("asterisk"))),
+        Ok("asterisk")
+    );
+    for invalid in [
+        b"".as_slice(),
+        b"root",
+        b"0",
+        b"Asterisk",
+        b"asterisk ",
+        b"\xff",
+    ] {
+        assert_eq!(station_account(Some(OsStr::from_bytes(invalid))), Err(()));
     }
 }
