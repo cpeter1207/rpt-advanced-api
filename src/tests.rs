@@ -399,3 +399,42 @@ fn station_account_allows_only_the_two_exact_local_identities() {
         assert_eq!(station_account(Some(OsStr::from_bytes(invalid))), Err(()));
     }
 }
+
+#[test]
+fn station_socket_uses_only_the_fixed_default_or_a_protected_station_directory() {
+    use std::{ffi::OsStr, os::unix::fs::symlink, path::PathBuf};
+    let uid = rptadv_station_ipc::service_uid();
+    assert_eq!(
+        super::station_socket(None, uid),
+        Ok(PathBuf::from(super::STATION))
+    );
+    for path in [
+        "",
+        "relative",
+        "/",
+        "//tmp",
+        "/tmp/",
+        "/tmp/.",
+        "/tmp/../run",
+    ] {
+        assert!(super::station_socket(Some(OsStr::new(path)), uid).is_err());
+    }
+    let pki = Pki::new();
+    let directory = pki.0.join("station");
+    assert!(super::station_socket(Some(directory.as_os_str()), uid).is_err());
+    fs::create_dir(&directory).unwrap();
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o750)).unwrap();
+    assert_eq!(
+        super::station_socket(Some(directory.as_os_str()), uid),
+        Ok(directory.join("api.sock"))
+    );
+    assert!(super::station_socket(Some(directory.as_os_str()), uid ^ 1).is_err());
+    let alias = pki.0.join("alias");
+    symlink(&directory, &alias).unwrap();
+    let parent_alias = pki.0.join("parent-alias");
+    symlink(&pki.0, &parent_alias).unwrap();
+    assert!(super::station_socket(Some(parent_alias.join("station").as_os_str()), uid).is_err());
+    assert!(super::station_socket(Some(alias.as_os_str()), uid).is_err());
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o770)).unwrap();
+    assert!(super::station_socket(Some(directory.as_os_str()), uid).is_err());
+}
