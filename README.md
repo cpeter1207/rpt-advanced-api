@@ -16,11 +16,11 @@ Each TLS session authenticates its own connection to `/run/rpt-advanced-control/
 
 ## Provisioning
 
-Installing the package creates the user and runtime directory and leaves the unit disabled. The operator must select a controller build with the private endpoint. The appliance provisioning step installs the reference controller drop-in from `examples/90-external-api.conf` and the marker `/etc/rpt_advanced/external-api` in a coordinated maintenance window.
+Installing the package creates the user and runtime directory and leaves the unit disabled. This package does not select a listener owner. Leave it disabled when the alpha35 controller still owns the loopback listener. For a split deployment, the controller package owns and provisions the private station socket; the appliance coordinates station and API activation after the socket and service credentials are provisioned. Do not start the API alongside a controller that still owns the same TLS endpoint.
 
 The API unit reads the service document as a systemd credential. Provision its referenced server identity, client CA and certificate pins with the same `rpt-advanced.tls.` names as the original listener. Reserve `api-profile` for the service document. The station retains public client trust credentials, store keys and access to its independent recovery channels. Exclude server keys from the station and store keys from the API. Install the independent systemd drop-ins before switching owners of the public listener. Verify the CLI, browser access, subscription and authenticated reload before accepting a cutover.
 
-To roll back, stop and disable the API, remove the selection marker and controller drop-in, restore the controller's TLS credential set and reload systemd. Restart the station in the maintenance window and verify its original URL and receipt history before removing the API package.
+To roll back to the alpha35 bundled listener, stop and disable the API first. Restore the matching prior station package and its TLS credentials in a maintenance window. Remove any manually installed alpha1 selection marker and drop-in if present, then reload systemd and restart the station. Verify the original URL and receipt history before removing the API package. Do not downgrade only the API if the installed split station requires alpha2.
 
 ## Verification
 

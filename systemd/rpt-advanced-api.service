@@ -1,7 +1,6 @@
 [Unit]
 Description=RPT Advanced controller API
 After=rpt-advanced.service
-ConditionPathExists=/etc/rpt_advanced/external-api
 ConditionPathExists=/etc/rpt_advanced/rpt_advanced.service.json
 StartLimitIntervalSec=60
 StartLimitBurst=8

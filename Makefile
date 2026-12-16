@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 PACKAGE := rpt-advanced-api
-PACKAGE_VERSION ?= 0.1.0-alpha1
+PACKAGE_VERSION ?= 0.1.0-alpha2
 SOURCE := $(PACKAGE)-$(PACKAGE_VERSION)
 MULTIARCH := $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
 CARGO_TARGET_DIR ?= $(CURDIR)/target
@@ -52,7 +52,6 @@ install: all
 	install -Dm644 systemd/$(PACKAGE).service "$(DESTDIR)/usr/lib/systemd/system/$(PACKAGE).service"
 	install -Dm644 systemd/$(PACKAGE).sysusers "$(DESTDIR)/usr/lib/sysusers.d/$(PACKAGE).conf"
 	install -Dm644 systemd/$(PACKAGE).tmpfiles "$(DESTDIR)/usr/lib/tmpfiles.d/$(PACKAGE).conf"
-	install -Dm644 examples/90-external-api.conf "$(DESTDIR)/usr/share/doc/$(PACKAGE)/examples/90-external-api.conf"
 
 install-check: all
 	+set -eu; stage=$$(mktemp -d); trap 'rm -rf "$$stage"' EXIT; \
@@ -62,7 +61,7 @@ dist:
 	mkdir -p build
 	tar --exclude=__pycache__ --transform 's,^,$(SOURCE)/,' -czf build/$(SOURCE).tar.gz \
 		AGENTS.md QUALITY.md COPYING Cargo.toml Cargo.lock rust-toolchain.toml README.md \
-		Makefile Doxyfile .github containers src tests systemd examples debian
+		Makefile Doxyfile .github containers src tests systemd debian
 
 debian-package-check: dist
 	mkdir -p build/debian-source
