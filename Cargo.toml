@@ -1,6 +1,6 @@
 [package]
 name = "rpt-advanced-api"
-version = "0.1.0-alpha2"
+version = "0.1.0-alpha3"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-2.0-or-later"

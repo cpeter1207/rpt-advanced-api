@@ -6,15 +6,16 @@ use rptadv_peer_support::{
 use rptadv_station_ipc::local_service_uid;
 use std::{
     ffi::OsStr,
-    io,
+    fs, io,
     os::{
         linux::net::SocketAddrExt,
         unix::{
             ffi::OsStrExt,
+            fs::MetadataExt,
             net::{SocketAddr, UnixDatagram},
         },
     },
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -76,10 +77,46 @@ fn supervise(station: PathBuf, uid: u32) -> Result<(), ()> {
     })
 }
 
+fn station_socket(directory: Option<&OsStr>, uid: u32) -> Result<PathBuf, ()> {
+    let Some(directory) = directory else {
+        return Ok(STATION.into());
+    };
+    let bytes = directory.as_bytes();
+    let suffix = bytes.strip_prefix(b"/").ok_or(())?;
+    if suffix
+        .split(|&byte| byte == b'/')
+        .any(|part| matches!(part, b"" | b"." | b".."))
+    {
+        return Err(());
+    }
+    let path = Path::new(directory);
+    let metadata = fs::symlink_metadata(path).map_err(|_| ())?;
+    if !metadata.is_dir()
+        || metadata.uid() != uid
+        || (metadata.mode() & 0o022) != 0
+        || fs::canonicalize(path).map_err(|_| ())? != path
+    {
+        return Err(());
+    }
+    Ok(path.join("api.sock"))
+}
+
+fn station_account(value: Option<&OsStr>) -> Result<&'static str, ()> {
+    match value.map(OsStr::as_bytes) {
+        None | Some(b"rpt-advanced") => Ok("rpt-advanced"),
+        Some(b"asterisk") => Ok("asterisk"),
+        Some(_) => Err(()),
+    }
+}
+
 fn main() -> Result<(), &'static str> {
-    local_service_uid("rpt-advanced")
-        .map_err(|_| ())
-        .and_then(|uid| supervise(STATION.into(), uid))
+    let account = std::env::var_os("RPT_ADVANCED_STATION_ACCOUNT");
+    station_account(account.as_deref())
+        .and_then(|account| local_service_uid(account).map_err(|_| ()))
+        .and_then(|uid| {
+            let directory = std::env::var_os("RPT_ADVANCED_STATION_RUNTIME_DIRECTORY");
+            supervise(station_socket(directory.as_deref(), uid)?, uid)
+        })
         .map_err(|_| "Controller API startup or health check failed")
 }
 

@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio_tungstenite::tungstenite::{WebSocket, protocol::Role};
 
-use super::{notify, supervise};
+use super::{notify, station_account, supervise};
 
 #[test]
 fn readiness_is_local_to_the_tls_listener() {
@@ -192,6 +192,10 @@ fn local_listener_failure_stops_watchdog_notifications() {
     let socket = std::ffi::OsStr::new("@rptadv-notify-unavailable");
     assert!(super::watch(socket, || (false, vec![TransportEvent::AcceptFailed])).is_err());
     assert!(super::watch(socket, || (true, vec![TransportEvent::AcceptRecovered])).is_err());
+    if std::env::var_os("RPT_ADVANCED_TEST_STATION_ACCOUNT").is_some() {
+        // The disposable quality image supplies a real local identity.
+        assert!(rptadv_station_ipc::local_service_uid("rpt-advanced").is_ok());
+    }
     assert_eq!(
         super::main(),
         Err("Controller API startup or health check failed")
@@ -374,4 +378,67 @@ fn api_restart_preserves_the_station_and_reopens_the_status_feed() {
         assert!(Instant::now() < end);
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+#[test]
+fn station_account_allows_only_the_two_exact_local_identities() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    assert_eq!(station_account(None), Ok("rpt-advanced"));
+    assert_eq!(
+        station_account(Some(OsStr::new("rpt-advanced"))),
+        Ok("rpt-advanced")
+    );
+    assert_eq!(
+        station_account(Some(OsStr::new("asterisk"))),
+        Ok("asterisk")
+    );
+    for invalid in [
+        b"".as_slice(),
+        b"root",
+        b"0",
+        b"Asterisk",
+        b"asterisk ",
+        b"\xff",
+    ] {
+        assert_eq!(station_account(Some(OsStr::from_bytes(invalid))), Err(()));
+    }
+}
+
+#[test]
+fn station_socket_uses_only_the_fixed_default_or_a_protected_station_directory() {
+    use std::{ffi::OsStr, os::unix::fs::symlink, path::PathBuf};
+    let uid = rptadv_station_ipc::service_uid();
+    assert_eq!(
+        super::station_socket(None, uid),
+        Ok(PathBuf::from(super::STATION))
+    );
+    for path in [
+        "",
+        "relative",
+        "/",
+        "//tmp",
+        "/tmp/",
+        "/tmp/.",
+        "/tmp/../run",
+    ] {
+        assert!(super::station_socket(Some(OsStr::new(path)), uid).is_err());
+    }
+    let pki = Pki::new();
+    let directory = pki.0.join("station");
+    assert!(super::station_socket(Some(directory.as_os_str()), uid).is_err());
+    fs::create_dir(&directory).unwrap();
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o750)).unwrap();
+    assert_eq!(
+        super::station_socket(Some(directory.as_os_str()), uid),
+        Ok(directory.join("api.sock"))
+    );
+    assert!(super::station_socket(Some(directory.as_os_str()), uid ^ 1).is_err());
+    let alias = pki.0.join("alias");
+    symlink(&directory, &alias).unwrap();
+    let parent_alias = pki.0.join("parent-alias");
+    symlink(&pki.0, &parent_alias).unwrap();
+    assert!(super::station_socket(Some(parent_alias.join("station").as_os_str()), uid).is_err());
+    assert!(super::station_socket(Some(alias.as_os_str()), uid).is_err());
+    fs::set_permissions(&directory, fs::Permissions::from_mode(0o770)).unwrap();
+    assert!(super::station_socket(Some(directory.as_os_str()), uid).is_err());
 }
