@@ -36,3 +36,8 @@ dpkg --compare-versions "$(version librptadvcontrollerapi1)" ge 0.1.0~alpha2-1
 test -r /usr/include/rptadvcontrollerapi/rptadvcontrollerapi.h
 rm -rf /var/lib/apt/lists/*
 APT
+
+# Exercise real startup account resolution without installing a station package.
+RUN getent passwd rpt-advanced >/dev/null || \
+    useradd --system --no-create-home --shell /usr/sbin/nologin rpt-advanced
+ENV RPT_ADVANCED_TEST_STATION_ACCOUNT=1

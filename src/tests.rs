@@ -192,6 +192,10 @@ fn local_listener_failure_stops_watchdog_notifications() {
     let socket = std::ffi::OsStr::new("@rptadv-notify-unavailable");
     assert!(super::watch(socket, || (false, vec![TransportEvent::AcceptFailed])).is_err());
     assert!(super::watch(socket, || (true, vec![TransportEvent::AcceptRecovered])).is_err());
+    if std::env::var_os("RPT_ADVANCED_TEST_STATION_ACCOUNT").is_some() {
+        // The disposable quality image supplies a real local identity.
+        assert!(rptadv_station_ipc::local_service_uid("rpt-advanced").is_ok());
+    }
     assert_eq!(
         super::main(),
         Err("Controller API startup or health check failed")
